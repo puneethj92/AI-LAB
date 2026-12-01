@@ -1,0 +1,92 @@
+class PuzzleNode:
+    def __init__(self, board, parent=None, action="", depth=0):
+        self.board = board
+        self.parent = parent
+        self.action = action
+        self.depth = depth
+
+    def find_blank(self):
+        for i in range(3):
+            for j in range(3):
+                if self.board[i][j] == 0:
+                    return i, j
+
+    def generate_children(self):
+        children = []
+        r, c = self.find_blank()
+        moves = [(-1, 0, "UP"), (1, 0, "DOWN"), (0, -1, "LEFT"), (0, 1, "RIGHT")]
+
+        for dr, dc, move_name in moves:
+            nr, nc = r + dr, c + dc
+            if 0 <= nr < 3 and 0 <= nc < 3:
+                new_board = [row[:] for row in self.board]
+                new_board[r][c], new_board[nr][nc] = new_board[nr][nc], new_board[r][c]
+                children.append(PuzzleNode(new_board, self, f"Slide {new_board[r][c]} {move_name}", self.depth + 1))
+
+        return children
+
+def board_to_tuple(board):
+    return tuple(tuple(row) for row in board)
+
+def dls(node, goal_board, limit, path_set):
+    if node.board == goal_board:
+        return node
+
+    if node.depth >= limit:
+        return None
+
+    state = board_to_tuple(node.board)
+    path_set.add(state)
+
+    for child in node.generate_children():
+        child_state = board_to_tuple(child.board)
+
+        if child_state not in path_set:
+            result = dls(child, goal_board, limit, path_set)
+
+            if result:
+                return result
+
+    path_set.remove(state)
+    return None
+
+def ids(initial_board, goal_board, max_depth=30):
+    for limit in range(max_depth + 1):
+        start_node = PuzzleNode(initial_board)
+        path_set = set()
+
+        result = dls(start_node, goal_board, limit, path_set)
+
+        if result:
+            return result, limit
+
+    return None, max_depth
+
+def print_path(node):
+    path = []
+    while node:
+        path.append(node)
+        node = node.parent
+
+    path.reverse()
+
+    for step, node in enumerate(path):
+        print(f"Step {step}:")
+        for row in node.board:
+            print(row)
+        if node.action:
+            print("Action:", node.action)
+        print()
+
+if __name__ == "__main__":
+    initial_board = [[1, 2, 3], [0, 4, 6], [7, 5, 8]]
+    goal_board = [[1, 2, 3], [4, 5, 6], [7, 8, 0]]
+
+    result, limit = ids(initial_board, goal_board)
+
+    if result:
+        print("Goal Found!")
+        print("Depth Limit:", limit)
+        print_path(result)
+    else:
+        print("No Solution Found")
