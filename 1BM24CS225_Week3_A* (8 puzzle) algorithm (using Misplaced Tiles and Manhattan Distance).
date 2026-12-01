@@ -1,101 +1,123 @@
 import heapq
+from itertools import count
 
-# --- Configuration ---
-INITIAL_STATE = (2, 8, 3, 1, 6, 4, 0, 7, 5)
-GOAL_STATE = (1, 2, 3, 8, 0, 4, 7, 6, 5)
+class PuzzleNode:
+    def __init__(self, board, parent=None, action="", depth=0):
+        self.board = board
+        self.parent = parent
+        self.action = action
+        self.depth = depth
 
-# --- Heuristic 1: Misplaced Tiles ---
-def h1_misplaced_tiles(state, goal=GOAL_STATE):
-    """Counts the number of non-blank tiles that are not in their goal position."""
-    return sum(1 for i in range(9) if state[i] != 0 and state[i] != goal[i])
+    def find_blank(self):
+        for i in range(3):
+            for j in range(3):
+                if self.board[i][j] == 0:
+                    return i, j
 
-# --- Heuristic 2: Manhattan Distance ---
-def h2_manhattan_distance(state, goal=GOAL_STATE):
-    """Calculates the sum of the horizontal and vertical distances of tiles from their goal positions."""
+    def generate_children(self):
+        children = []
+        r, c = self.find_blank()
+        moves = [(-1, 0, "UP"), (1, 0, "DOWN"), (0, -1, "LEFT"), (0, 1, "RIGHT")]
+
+        for dr, dc, move in moves:
+            nr, nc = r + dr, c + dc
+
+            if 0 <= nr < 3 and 0 <= nc < 3:
+                new_board = [row[:] for row in self.board]
+                new_board[r][c], new_board[nr][nc] = new_board[nr][nc], new_board[r][c]
+                children.append(PuzzleNode(new_board, self, move, self.depth + 1))
+
+        return children
+#Manhattan
+def heuristic(board, goal):
     distance = 0
-    for i in range(9):
-        tile = state[i]
-        if tile != 0:
-            curr_row, curr_col = i // 3, i % 3
-            goal_idx = goal.index(tile)
-            goal_row, goal_col = goal_idx // 3, goal_idx % 3
-            distance += abs(curr_row - goal_row) + abs(curr_col - goal_col)
+
+    for i in range(3):
+        for j in range(3):
+            value = board[i][j]
+
+            if value != 0:
+                for x in range(3):
+                    for y in range(3):
+                        if goal[x][y] == value:
+                            distance += abs(i - x) + abs(j - y)
+
     return distance
+#mismatched
+def heuristic(board, goal):
+    count = 0
 
-# --- State Expansion ---
-def get_neighbors(state):
-    """Generates valid neighbor states by moving the blank (0) space."""
-    neighbors = []
-    zero_idx = state.index(0)
-    row, col = zero_idx // 3, zero_idx % 3
-    moves = [(-1, 0), (1, 0), (0, -1), (0, 1)] 
-    
-    for dr, dc in moves:
-        nr, nc = row + dr, col + dc
-        if 0 <= nr < 3 and 0 <= nc < 3:
-            new_zero_idx = nr * 3 + nc
-            new_state = list(state)
-            new_state[zero_idx], new_state[new_zero_idx] = new_state[new_zero_idx], new_state[zero_idx]
-            neighbors.append(tuple(new_state))
-            
-    return neighbors
+    for i in range(3):
+        for j in range(3):
+            if board[i][j] != 0 and board[i][j] != goal[i][j]:
+                count += 1
 
-# --- A* Search Algorithm ---
-def a_star_search(start, goal, heuristic_func):
-    """
-    Executes A* search using the provided heuristic function.
-    Returns the solution path, total cost, and number of nodes expanded.
-    """
-    open_list = []
-    counter = 0  # Tie-breaker for states with the same f-value
-    heapq.heappush(open_list, (heuristic_func(start, goal), 0, counter, start, [start]))
-    closed_set = set()
-    nodes_expanded = 0
+    return count
+def board_to_tuple(board):
+    return tuple(tuple(row) for row in board)
 
-    while open_list:
-        f, g, _, current, path = heapq.heappop(open_list)
-        
-        if current in closed_set:
+def astar(initial_board, goal_board):
+    start = PuzzleNode(initial_board)
+    priority_queue = []
+    counter = count()
+
+    heapq.heappush(priority_queue, (heuristic(initial_board, goal_board), 0, next(counter), start))
+
+    visited = {}
+
+    while priority_queue:
+        f, g, _, current = heapq.heappop(priority_queue)
+        state = board_to_tuple(current.board)
+
+        if state in visited and visited[state] <= g:
             continue
-            
-        closed_set.add(current)
-        nodes_expanded += 1
-        
-        if current == goal:
-            return path, g, nodes_expanded
-            
-        for neighbor in get_neighbors(current):
-            if neighbor not in closed_set:
-                counter += 1
-                g_new = g + 1
-                h_new = heuristic_func(neighbor, goal)
-                f_new = g_new + h_new
-                heapq.heappush(open_list, (f_new, g_new, counter, neighbor, path + [neighbor]))
-                
-    return None, float('inf'), nodes_expanded
 
-# --- Visualization Helper ---
-def print_board(state):
-    for i in range(0, 9, 3):
-        row = [str(x) if x != 0 else '_' for x in state[i:i+3]]
-        print(" " + " ".join(row))
+        visited[state] = g
 
-# --- Execution & FULL Step-by-Step Output ---
+        if current.board == goal_board:
+            return current
+
+        for child in current.generate_children():
+            child_state = board_to_tuple(child.board)
+            new_g = child.depth
+
+            if child_state not in visited or new_g < visited[child_state]:
+                h = heuristic(child.board, goal_board)
+                f = new_g + h
+
+                heapq.heappush(priority_queue, (f, new_g, next(counter), child))
+
+    return None
+
+def print_path(node):
+    path = []
+
+    while node:
+        path.append(node)
+        node = node.parent
+
+    path.reverse()
+
+    for step, node in enumerate(path):
+        print("Step", step)
+
+        for row in node.board:
+            print(row)
+
+        if node.action:
+            print("Move Blank:", node.action)
+
+        print()
+
 if __name__ == "__main__":
-    print("Solving 8-Puzzle using A* (Manhattan Distance)...\n")
-    
-    path, cost, expanded = a_star_search(INITIAL_STATE, GOAL_STATE, h2_manhattan_distance)
-    
-    print(f"Total Nodes Expanded: {expanded}")
-    print(f"Total Steps (Cost) to Goal: {cost}")
-    print("-" * 40)
-    print("FULL STEP-BY-STEP SOLUTION PATH:\n")
-    
-    for step_num, state in enumerate(path):
-        print(f"Step {step_num}:")
-        print_board(state)
-        
-        if step_num < len(path) - 1:
-            print("\n   |\n   v\n")
-        else:
-            print("\n*** GOAL REACHED! ***\n")
+    initial_board = [[1, 2, 3], [0, 4, 6], [7, 5, 8]]
+    goal_board = [[1, 2, 3], [4, 5, 6], [7, 8, 0]]
+
+    result = astar(initial_board, goal_board)
+
+    if result:
+        print("Goal Found!")
+        print("Total Cost:", result.depth)
+        print_path(result)
+    else:
+        print("No Solution Found")
