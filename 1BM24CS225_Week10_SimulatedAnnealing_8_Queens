@@ -1,75 +1,68 @@
-import randomUSN_Week10_SimulatedAnnealing_8_Queens
+import random
 import math
 
-N = 8
+def calculate_cost(board):
+    conflicts = 0
+    n = len(board)
+    for i in range(n):
+        for j in range(i + 1, n):
+            if board[i] == board[j] or abs(board[i] - board[j]) == abs(i - j):
+                conflicts += 1
+    return conflicts
 
-
-# Calculate the number of attacking queen pairs
-def conflicts(board):
-    count = 0
-
-    for i in range(N):
-        for j in range(i + 1, N):
-            if board[i] == board[j] or \
-               abs(board[i] - board[j]) == abs(i - j):
-                count += 1
-
-    return count
-
-
-def simulated_annealing():
-
-    for attempt in range(100):
-
-        board = random.sample(range(N), N)
-        temperature = 100
-
-        while temperature > 0.001:
-
-            current_cost = conflicts(board)
-
-            if current_cost == 0:
-                return board
-
-            new_board = board.copy()
-
-            # Swap two randomly selected queens
-            i, j = random.sample(range(N), 2)
-            new_board[i], new_board[j] = new_board[j], new_board[i]
-
-            new_cost = conflicts(new_board)
-
-            delta = new_cost - current_cost
-
-            # Accept better or occasionally worse solutions
-            if delta <= 0 or \
-               random.random() < math.exp(-delta / temperature):
-                board = new_board
-
-            # Reduce temperature
-            temperature = temperature * 0.99
-
-        if conflicts(board) == 0:
-            return board
-
-    return None
-
-
-solution = simulated_annealing()
-
-if solution is not None:
-    print("Solution:", solution)
-    print("Number of conflicts:", conflicts(solution))
-
-    print("\nChess Board:")
-
-    for i in range(N):
-        for j in range(N):
-            if solution[i] == j:
+def print_board(board):
+    n = len(board)
+    for row in range(n):
+        for col in range(n):
+            if board[col] == row:
                 print("Q", end=" ")
             else:
                 print(".", end=" ")
         print()
 
-else:
-    print("No solution found")
+def simulated_annealing(n):
+    board = [random.randint(0, n - 1) for _ in range(n)]
+    current_cost = calculate_cost(board)
+    temperature = 100
+    cooling_rate = 0.95
+    max_iterations = 100000
+
+    print("Initial State:", board)
+    print("Initial Cost:", current_cost)
+
+    for iteration in range(max_iterations):
+        if current_cost == 0:
+            print("\nSolution Found!")
+            print("Total Iterations:", iteration)
+            print("Final State:", board)
+            print("Final Cost:", current_cost)
+            print_board(board)
+            return
+
+        col = random.randint(0, n - 1)
+        new_row = random.randint(0, n - 1)
+
+        while new_row == board[col]:
+            new_row = random.randint(0, n - 1)
+
+        neighbor = board[:]
+        neighbor[col] = new_row
+
+        new_cost = calculate_cost(neighbor)
+        delta = new_cost - current_cost
+
+        if delta < 0 or random.random() < math.exp(-delta / temperature):
+            board = neighbor
+            current_cost = new_cost
+
+        temperature *= cooling_rate
+
+    print("\nMaximum Iterations Reached!")
+    print("Total Iterations:", max_iterations)
+    print("Final State:", board)
+    print("Final Cost:", current_cost)
+    print_board(board)
+
+if __name__ == "__main__":
+    n = 8
+    simulated_annealing(n)
